@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>모델 예약</title>
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --err: #B3261E;
+    --ok: #1B6B45;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114; --card: #1B1D22; --fill: rgb(255 255 255 / .07);
+      --text: #F4F5F7; --quiet: #B6BAC4; --faint: #7E8490;
+      --key: #F4F5F7; --on-key: #111214;
+      --err: #FF938C; --ok: #7BD6A6;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 22px) 16px calc(env(safe-area-inset-bottom) + 56px);
+  }
+  h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }
+  .sub { margin: 6px 0 0; font-size: 13px; color: var(--quiet); }
+
+  .banner {
+    margin: 14px 0 0; padding: 12px 14px; border-radius: 14px;
+    background: var(--card); font-size: 14px; line-height: 1.5;
+  }
+  .banner b { color: var(--ok); }
+
+  .cal { margin-top: 20px; }
+  .wk {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px;
+    margin-bottom: 6px; font-size: 12px; color: var(--quiet); text-align: center;
+  }
+  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  .blank { min-height: 62px; }
+  .day {
+    appearance: none; border: 0; font: inherit; color: inherit; background: none;
+    border-radius: 12px; min-height: 62px; padding: 6px 1px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    transition: transform .12s ease-out, background .12s ease-out, color .12s ease-out;
+  }
+  .day.open { background: var(--card); cursor: pointer; }
+  .day.open:active { transform: scale(.97); }
+  .day .num { font-size: 15px; font-weight: 600; line-height: 1.2; }
+  .day .tag { font-size: 11px; color: var(--quiet); line-height: 1.2; }
+  .day.shut { color: var(--faint); }
+  .day.shut .tag { color: var(--faint); }
+  .day.sel { background: var(--key); color: var(--on-key); }
+  .day.sel .tag { color: var(--on-key); opacity: .78; }
+
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 4px 16px;
+    margin: 12px 2px 0; font-size: 12px; color: var(--quiet);
+  }
+  .legend b { color: var(--text); font-weight: 600; }
+
+  #owner { margin-top: 32px; }
+  #owner h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: -.01em; }
+  #owner h2 span { font-size: 13px; font-weight: 400; color: var(--quiet); margin-left: 4px; }
+  .bk-list { display: flex; flex-direction: column; gap: 8px; }
+  .bk {
+    background: var(--card); border-radius: 20px; padding: 16px 16px 14px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .bk-when { font-size: 16px; font-weight: 700; }
+  .bk-who { font-size: 14px; }
+  .bk-who a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  .bk-extra { font-size: 13px; color: var(--quiet); }
+  .bk-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+  .bk-time { font-size: 12px; color: var(--faint); }
+  .cancel {
+    appearance: none; border: 0; font: inherit; font-size: 13px; font-weight: 600;
+    color: var(--quiet); background: var(--fill); border-radius: 999px;
+    padding: 10px 16px; min-height: 44px;
+  }
+  .cancel.confirm { color: var(--err); }
+  .empty { font-size: 14px; color: var(--quiet); }
+
+  .scrim {
+    position: fixed; inset: 0; background: rgb(0 0 0 / .45); z-index: 10;
+    opacity: 0; pointer-events: none; transition: opacity .18s ease-out;
+  }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 11;
+    max-width: 560px; margin: 0 auto;
+    background: var(--card); border-radius: 24px 24px 0 0;
+    padding: 22px 18px calc(env(safe-area-inset-bottom) + 24px);
+    max-height: 88vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    transform: translateY(110%); transition: transform .22s ease-out;
+    box-shadow: 0 -8px 28px rgb(0 0 0 / .14);
+  }
+  .sheet.open { transform: translateY(0); }
+  .close {
+    position: absolute; top: 14px; right: 14px;
+    appearance: none; border: 0; font: inherit; font-size: 13px; font-weight: 600;
+    color: var(--quiet); background: var(--fill); border-radius: 999px;
+    min-height: 44px; padding: 0 16px;
+  }
+  .sheet-title { margin: 0 64px 4px 0; font-size: 21px; line-height: 1.3; letter-spacing: -.01em; }
+  .hint { margin: 0 0 14px; font-size: 13px; color: var(--quiet); }
+  .times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .chip {
+    appearance: none; border: 0; font: inherit; font-size: 15px; font-weight: 600;
+    min-height: 46px; border-radius: 12px; background: var(--fill); color: var(--text);
+    transition: transform .12s ease-out, background .12s ease-out;
+  }
+  button.chip:active { transform: scale(.97); }
+  .chip.on { background: var(--key); color: var(--on-key); }
+  .chip.gone { color: var(--faint); background: transparent; text-decoration: line-through; }
+
+  .hide { display: none !important; }
+  #formBox { margin-top: 6px; }
+  .field { display: block; margin-top: 14px; }
+  .field span { display: block; font-size: 13px; color: var(--quiet); margin: 0 0 6px 2px; }
+  .field span em { font-style: normal; color: var(--faint); }
+  .field input {
+    width: 100%; font: inherit; font-size: 16px; color: var(--text);
+    background: var(--fill); border: 0; border-radius: 12px; padding: 14px;
+    outline: none; appearance: none;
+  }
+  .field input::placeholder { color: var(--faint); }
+  .field input:focus { box-shadow: 0 0 0 2px var(--key); }
+  .err { min-height: 20px; margin: 12px 2px 0; font-size: 13px; color: var(--err); }
+  .primary {
+    width: 100%; margin-top: 8px; min-height: 52px; border: 0; border-radius: 14px;
+    background: var(--key); color: var(--on-key); font: inherit; font-size: 16px; font-weight: 700;
+    transition: transform .12s ease-out, opacity .12s ease-out;
+  }
+  .primary:active { transform: scale(.98); }
+  .primary:disabled { opacity: .35; }
+  .fine { margin: 10px 2px 0; font-size: 12px; color: var(--faint); text-align: center; }
+  .notice { margin: 16px 0 0; font-size: 14px; color: var(--quiet); line-height: 1.55; }
+
+  .done { padding: 18px 2px 6px; text-align: center; }
+  .done-mark { margin: 0; font-size: 14px; font-weight: 700; color: var(--ok); }
+  .done-when { margin: 8px 0 4px; font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+  .done-who { margin: 0; font-size: 14px; color: var(--quiet); }
+  .done-note { margin: 14px 0 20px; font-size: 13px; color: var(--quiet); line-height: 1.6; }
+  .done-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .done-svc { margin: 0; font-size: 14px; color: var(--quiet); }
+  .sect-label { margin: 16px 2px 8px; font-size: 13px; color: var(--quiet); }
+  .services { display: flex; flex-wrap: wrap; gap: 8px; }
+  .services .chip { padding: 0 18px; }
+  .preview-box { margin-top: 16px; background: var(--fill); border-radius: 12px; padding: 12px 14px; }
+  .preview-box .sect-label { margin: 0 0 6px; }
+  .preview { margin: 0; font-size: 14px; line-height: 1.55; white-space: pre-line; }
+  a.primary { display: flex; align-items: center; justify-content: center; text-decoration: none; text-align: center; }
+  .linkbtn { width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: none; color: var(--quiet); font: inherit; font-size: 14px; }
+  .contact { margin: 18px 2px 0; font-size: 13px; color: var(--quiet); }
+  .contact a { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>모델 예약</h1>
+    <p class="sub">2027년 1월 · 가능한 날짜와 시간을 선택해 주세요</p>
+  </header>
+
+  <p class="banner hide" id="banner"></p>
+
+  <section class="cal" aria-label="2027년 1월 달력">
+    <div class="wk" aria-hidden="true">
+      <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <p class="legend">
+    <span><b>10–20시</b> 전체 시간</span>
+    <span><b>18시–</b> 18시 이후</span>
+    <span><b>20시</b> 20시만</span>
+  </p>
+
+  <p class="contact">문의 <a href="https://www.instagram.com/h.place_doae/">인스타그램 @h.place_doae</a></p>
+
+  <section id="owner" class="hide">
+    <h2>신청 내역 <span id="ownerCount"></span></h2>
+    <div class="bk-list" id="bkList"></div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
+  <div id="sheetBody"></div>
+</section>
+
+<script>
+(function () {
+  'use strict';
+
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+
+  // 2027년 1월 달력 표시
+  //  x: 야근·대청소·PM 교육(예약 불가) / o: 휴무(10~20시) / a: 아카(18시 이후) / n: 표시 없음(20시만)
+  var TYPES = {
+    1: 'x', 2: 'n', 3: 'n', 4: 'n', 5: 'n', 6: 'x', 7: 'n', 8: 'x', 9: 'n',
+    10: 'n', 11: 'a', 12: 'o', 13: 'n', 14: 'n', 15: 'x', 16: 'x', 17: 'n',
+    18: 'o', 19: 'o', 20: 'x', 21: 'n', 22: 'n', 23: 'n', 24: 'n', 25: 'a',
+    26: 'o', 27: 'x', 28: 'n', 29: 'x', 30: 'x', 31: 'x'
+  };
+  function halfHourRange(from, to) {
+    var out = [];
+    for (var h = from; h <= to; h++) {
+      out.push(pad(h) + ':00');
+      if (!(h === to)) out.push(pad(h) + ':30');
+    }
+    return out;
+  }
+  var HOURS_OFF = halfHourRange(10, 20);
+  var HOURS_AKA = halfHourRange(18, 20);
+
+  var SLOTS = {};
+  Object.keys(TYPES).forEach(function (d) {
+    var type = TYPES[d];
+    var date = '2027-01-' + pad(d);
+    SLOTS[date] = type === 'x' ? [] : type === 'o' ? HOURS_OFF.slice() : type === 'a' ? HOURS_AKA.slice() : ['20:00'];
+  });
+  var LABEL = { o: '10–20시', a: '18시–', n: '20시' };
+
+  var grid = document.getElementById('grid');
+  var scrim = document.getElementById('scrim');
+  var sheet = document.getElementById('sheet');
+  var sheetBody = document.getElementById('sheetBody');
+  var ownerSec = document.getElementById('owner');
+  var ownerCount = document.getElementById('ownerCount');
+  var bkList = document.getElementById('bkList');
+  var banner = document.getElementById('banner');
+
+  var taken = (window.initialData && window.initialData.taken) || {};
+  var role = null;          // 'owner' | 'member' | 'guest'
+  var busy = false;
+  var bookings = [];
+  var state = { date: null, time: null };
+  var selectedDate = null;
+
+  function digitsOf(s) { return String(s || '').replace(/[^0-9]/g, ''); }
+
+  function dayInfo(date) {
+    var slots = SLOTS[date] || [];
+    var tk = taken[date] || [];
+    var free = slots.filter(function (t) { return tk.indexOf(t) === -1; });
+    return { slots: slots, free: free, tk: tk };
+  }
+
+  function renderCalendar() {
+    grid.textContent = '';
+    var first = new Date(Date.UTC(2027, 0, 1)).getUTCDay();
+    for (var i = 0; i < first; i++) {
+      var b = document.createElement('div');
+      b.className = 'blank';
+      grid.appendChild(b);
+    }
+    for (var d = 1; d <= 31; d++) {
+      var date = '2027-01-' + pad(d);
+      var info = dayInfo(date);
+      var type = TYPES[d];
+      var label, cls;
+      if (!info.slots.length) { label = '불가'; cls = 'shut'; }
+      else if (!info.free.length) { label = '마감'; cls = 'shut'; }
+      else { label = LABEL[type]; cls = 'open'; }
+
+      var el;
+      if (cls === 'open') {
+        el = document.createElement('button');
+        el.type = 'button';
+        el.setAttribute('aria-label', d + '일 ' + WD[new Date(date + 'T00:00:00Z').getUTCDay()] + '요일, ' + label);
+      } else {
+        el = document.createElement('div');
+      }
+      el.className = 'day ' + cls + (date === selectedDate ? ' sel' : '');
+      var num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = String(d);
+      var tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = label;
+      el.appendChild(num);
+      el.appendChild(tag);
+      if (cls === 'open') {
+        el.addEventListener('click', function (dt) {
+          return function () { openSheet(dt); };
+        }(date));
+      }
+      grid.appendChild(el);
+    }
+  }
+
+  /* ---------- sheet ---------- */
+
+  function openSheet(date) {
+    state = { date: date, time: null, services: [], lastMsg: '' };
+    selectedDate = date;
+    renderCalendar();
+    renderSheet();
+    scrim.classList.add('open');
+    sheet.classList.add('open');
+    sheet.setAttribute('aria-hidden', 'false');
+    sheet.scrollTop = 0;
+  }
+
+  function closeSheet() {
+    scrim.classList.remove('open');
+    sheet.classList.remove('open');
+    sheet.setAttribute('aria-hidden', 'true');
+  }
+
+  function dateTitle(date) {
+    var d = Number(date.slice(8));
+    var wd = WD[new Date(date + 'T00:00:00Z').getUTCDay()];
+    return '1월 ' + d + '일 ' + wd + '요일';
+  }
+
+  var SERVICES = ['커트', '컬러', '펌', '클리닉', '기타'];
+  var IG_DM = 'https://ig.me/m/h.place_doae';
+
+  function fmtDateKo(date, time) {
+    var d = Number(date.slice(8));
+    var wd = WD[new Date(date + 'T00:00:00Z').getUTCDay()];
+    return '1월 ' + d + '일 ' + wd + '요일 ' + time;
+  }
+
+  function canSave() { return role === 'owner' || role === 'member'; }
+
+  function renderSheet() {
+    var date = state.date;
+    var info = dayInfo(date);
+
+    sheetBody.innerHTML =
+      '<button class="close" type="button" data-act="close">닫기</button>' +
+      '<h2 class="sheet-title" id="sheetTitle"></h2>' +
+      '<p class="hint">가능한 시간을 선택해 주세요 · 30분 간격</p>' +
+      '<div class="times" id="times"></div>' +
+      '<div id="formBox" class="hide">' +
+        '<p class="sect-label">시술</p>' +
+        '<div class="services" id="services"></div>' +
+        '<label class="field"><span>이름</span>' +
+          '<input id="fName" type="text" maxlength="20" autocomplete="name" placeholder="이름 입력"></label>' +
+        '<label class="field"><span>연락처 <em>선택</em></span>' +
+          '<input id="fPhone" type="tel" inputmode="tel" maxlength="15" autocomplete="tel" placeholder="010-0000-0000"></label>' +
+        '<label class="field"><span>요청할 내용 <em>선택</em></span>' +
+          '<input id="fNote" type="text" maxlength="200" placeholder="예: 오후 3시 이후만 가능합니다"></label>' +
+        '<div class="preview-box">' +
+          '<p class="sect-label">보내질 내용</p>' +
+          '<p class="preview" id="preview"></p>' +
+        '</div>' +
+        '<p class="err" id="formErr" role="alert"></p>' +
+        '<button class="primary" id="submitBtn" type="button" disabled>예약 신청</button>' +
+        '<a class="primary dm-btn" id="dmBtn" href="' + IG_DM + '">인스타그램으로 신청하기</a>' +
+        '<p class="fine" id="fineText"></p>' +
+      '</div>';
+
+    sheetBody.querySelector('#sheetTitle').textContent = dateTitle(date);
+    var timesEl = sheetBody.querySelector('#times');
+    info.slots.forEach(function (t) {
+      if (info.tk.indexOf(t) !== -1) {
+        var sp = document.createElement('span');
+        sp.className = 'chip gone';
+        sp.textContent = t;
+        sp.setAttribute('aria-label', t + ' 마감');
+        timesEl.appendChild(sp);
+      } else {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.dataset.time = t;
+        btn.textContent = t;
+        timesEl.appendChild(btn);
+      }
+    });
+
+    var svcEl = sheetBody.querySelector('#services');
+    SERVICES.forEach(function (name) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip svc';
+      b.dataset.svc = name;
+      b.setAttribute('aria-pressed', 'false');
+      b.textContent = name;
+      svcEl.appendChild(b);
+    });
+
+    if (canSave()) {
+      sheetBody.querySelector('#dmBtn').classList.add('hide');
+      sheetBody.querySelector('#fineText').textContent = '연락처는 예약 확인용으로만 사용됩니다.';
+    } else {
+      sheetBody.querySelector('#submitBtn').classList.add('hide');
+      sheetBody.querySelector('#fineText').textContent = '인스타그램 대화창이 열려요. 복사된 내용을 붙여넣어 전송해 주세요.';
+    }
+    updatePreview();
+  }
+
+  function chooseTime(time) {
+    state.time = time;
+    var chips = sheetBody.querySelectorAll('.chip[data-time]');
+    chips.forEach(function (c) { c.classList.toggle('on', c.dataset.time === time); });
+    var box = sheetBody.querySelector('#formBox');
+    if (box) box.classList.remove('hide');
+    showErr('');
+    updateSubmit();
+    updatePreview();
+  }
+
+  function toggleService(name) {
+    var i = state.services.indexOf(name);
+    if (i === -1) state.services.push(name); else state.services.splice(i, 1);
+    var chips = sheetBody.querySelectorAll('.chip.svc');
+    chips.forEach(function (c) {
+      var on = state.services.indexOf(c.dataset.svc) !== -1;
+      c.classList.toggle('on', on);
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    showErr('');
+    updateSubmit();
+    updatePreview();
+  }
+
+  function formValues() {
+    var g = function (id) { var el = sheetBody.querySelector('#' + id); return el ? el.value.trim() : ''; };
+    return { name: g('fName'), phone: g('fPhone'), note: g('fNote') };
+  }
+
+  function buildMessage() {
+    var v = formValues();
+    var lines = ['[모델 예약 신청]'];
+    lines.push(fmtDateKo(state.date, state.time || '(시간)'));
+    if (state.services.length) lines.push('시술: ' + state.services.join(', '));
+    if (v.name) lines.push('이름: ' + v.name);
+    if (v.phone) lines.push('연락처: ' + v.phone);
+    if (v.note) lines.push('요청: ' + v.note);
+    return lines.join('\n');
+  }
+
+  function updatePreview() {
+    var p = sheetBody.querySelector('#preview');
+    if (p) p.textContent = buildMessage();
+  }
+
+  function guestError() {
+    if (!state.time) return '시간을 선택해 주세요.';
+    if (!state.services.length) return '시술을 하나 이상 선택해 주세요.';
+    if (!formValues().name) return '이름을 입력해 주세요.';
+    return '';
+  }
+
+  function updateSubmit() {
+    var btn = sheetBody.querySelector('#submitBtn');
+    if (!btn || btn.classList.contains('hide')) return;
+    var v = formValues();
+    var dg = digitsOf(v.phone);
+    var phoneOk = dg.length === 0 || (dg.length >= 9 && dg.length <= 11);
+    btn.disabled = busy || !state.time || !state.services.length || !v.name || !phoneOk;
+  }
+
+  function showErr(msg) {
+    var e = sheetBody.querySelector('#formErr');
+    if (e) e.textContent = msg || '';
+  }
+
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+      }
+    } catch (e) {}
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function renderDone(payload) {
+    sheetBody.innerHTML =
+      '<div class="done">' +
+        '<p class="done-mark">예약 신청 완료</p>' +
+        '<p class="done-when" id="doneWhen"></p>' +
+        '<p class="done-who" id="doneWho"></p>' +
+        '<p class="done-svc" id="doneSvc"></p>' +
+        '<p class="done-note">신청 내역이 전달됩니다. 변경이나 취소는 <a href="https://www.instagram.com/h.place_doae/">인스타그램 @h.place_doae</a>로 문의해 주세요.</p>' +
+        '<a class="primary dm-btn" id="doneDm" href="' + IG_DM + '">인스타그램으로도 보내기</a>' +
+        '<button class="linkbtn" id="doneBtn" type="button">닫기</button>' +
+      '</div>';
+    sheetBody.querySelector('#doneWhen').textContent = fmtDateKo(state.date, state.time);
+    var who = [payload.name, payload.phone].filter(function (x) { return x; }).join(' · ');
+    sheetBody.querySelector('#doneWho').textContent = who;
+    var svc = sheetBody.querySelector('#doneSvc');
+    if (payload.work) {
+      svc.textContent = '시술: ' + payload.work;
+    } else {
+      svc.classList.add('hide');
+    }
+  }
+
+  function submit() {
+    if (busy || !canSave()) return;
+    var v = formValues();
+    if (!state.time) { showErr('시간을 선택해 주세요.'); return; }
+    if (!state.services.length) { showErr('시술을 하나 이상 선택해 주세요.'); return; }
+    if (!v.name) { showErr('이름을 입력해 주세요.'); return; }
+    var dg = digitsOf(v.phone);
+    if (dg.length && (dg.length < 9 || dg.length > 11)) { showErr('연락처를 정확히 입력해 주세요.'); return; }
+    showErr('');
+
+    var payload = { date: state.date, time: state.time, name: v.name, phone: v.phone, work: state.services.join(', '), note: v.note };
+    var btn = sheetBody.querySelector('#submitBtn');
+    busy = true;
+    btn.disabled = true;
+    btn.textContent = '신청 중…';
+
+    fetch('api/book', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, body: j }; });
+    }).then(function (res) {
+      busy = false;
+      if (!res.ok || !res.body.ok) {
+        if (btn) { btn.textContent = '예약 신청'; }
+        showErr(res.body.error || '신청을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        if (res.status === 409) { refreshTaken(); }
+        updateSubmit();
+        return;
+      }
+      taken[state.date] = taken[state.date] || [];
+      if (taken[state.date].indexOf(state.time) === -1) taken[state.date].push(state.time);
+      state.lastMsg = buildMessage();
+      try {
+        sessionStorage.setItem('justBooked', JSON.stringify({ date: state.date, time: state.time, name: payload.name }));
+      } catch (e) {}
+      selectedDate = null;
+      renderCalendar();
+      renderDone(payload);
+      if (role === 'owner') loadBookings();
+    }).catch(function () {
+      busy = false;
+      var b = sheetBody.querySelector('#submitBtn');
+      if (b) { b.textContent = '예약 신청'; }
+      showErr('연결에 실패했습니다. 다시 시도해 주세요.');
+      updateSubmit();
+    });
+  }
+
+  sheetBody.addEventListener('click', function (e) {
+    if (e.target.closest('[data-act="close"]')) { closeSheet(); return; }
+    if (e.target.closest('#doneBtn')) { closeSheet(); return; }
+    var chip = e.target.closest('.chip[data-time]');
+    if (chip) { chooseTime(chip.dataset.time); return; }
+    var svc = e.target.closest('.chip.svc');
+    if (svc) { toggleService(svc.dataset.svc); return; }
+    var dm = e.target.closest('#dmBtn');
+    if (dm) {
+      var err = guestError();
+      if (err) { e.preventDefault(); showErr(err); return; }
+      copyText(buildMessage()).then(function (ok) {
+        if (!ok) showErr('복사가 안 되면 보내질 내용을 길게 눌러 복사해 주세요.');
+      });
+      return;
+    }
+    if (e.target.closest('#doneDm')) { copyText(state.lastMsg || buildMessage()); return; }
+    if (e.target.closest('#submitBtn')) { submit(); }
+  });
+
+  sheetBody.addEventListener('input', function (e) {
+    if (e.target && (e.target.id === 'fName' || e.target.id === 'fPhone' || e.target.id === 'fNote')) {
+      showErr(''); updateSubmit(); updatePreview();
+    }
+  });
+
+  scrim.addEventListener('click', closeSheet);
+
+  /* ---------- data ---------- */
+
+  function refreshTaken() {
+    return fetch('api/load').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (j && j.taken) { taken = j.taken; renderCalendar(); }
+    }).catch(function () {});
+  }
+
+  function fmtShort(created) {
+    if (!created) return '';
+    var parts = String(created).split(' ');
+    if (parts.length < 2) return created;
+    var md = parts[0].split('-');
+    var hm = parts[1].split(':');
+    if (md.length < 3 || hm.length < 2) return created;
+    return Number(md[1]) + '/' + Number(md[2]) + ' ' + hm[0] + ':' + hm[1];
+  }
+
+  function renderBookings() {
+    bkList.textContent = '';
+    ownerCount.textContent = bookings.length ? bookings.length + '건' : '';
+    if (!bookings.length) {
+      var em = document.createElement('p');
+      em.className = 'empty';
+      em.textContent = '신청 내역이 없습니다.';
+      bkList.appendChild(em);
+      return;
+    }
+    bookings.forEach(function (b) {
+      var d = Number(b.date.slice(8));
+      var wd = WD[new Date(b.date + 'T00:00:00Z').getUTCDay()];
+      var card = document.createElement('div');
+      card.className = 'bk';
+
+      var when = document.createElement('div');
+      when.className = 'bk-when';
+      when.textContent = '1월 ' + d + '일 ' + wd + '요일 ' + b.time;
+      card.appendChild(when);
+
+      var who = document.createElement('div');
+      who.className = 'bk-who';
+      who.appendChild(document.createTextNode(b.phone ? (b.name + ' · ') : b.name));
+      if (b.phone) {
+        var tel = document.createElement('a');
+        tel.href = 'tel:' + digitsOf(b.phone);
+        tel.textContent = b.phone;
+        who.appendChild(tel);
+      }
+      card.appendChild(who);
+
+      if (b.work) {
+        var w = document.createElement('div');
+        w.className = 'bk-extra';
+        w.textContent = '시술: ' + b.work;
+        card.appendChild(w);
+      }
+      if (b.note) {
+        var n = document.createElement('div');
+        n.className = 'bk-extra';
+        n.textContent = '요청: ' + b.note;
+        card.appendChild(n);
+      }
+
+      var foot = document.createElement('div');
+      foot.className = 'bk-foot';
+      var t = document.createElement('span');
+      t.className = 'bk-time';
+      t.textContent = '신청 ' + fmtShort(b.created);
+      foot.appendChild(t);
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cancel';
+      btn.textContent = '취소';
+      var armed = false;
+      btn.addEventListener('click', function () {
+        if (!armed) {
+          armed = true;
+          btn.classList.add('confirm');
+          btn.textContent = '한 번 더 누르면 취소됩니다';
+          return;
+        }
+        btn.disabled = true;
+        fetch('api/cancel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: b.id })
+        }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          if (j && j.ok) {
+            loadBookings();
+            refreshTaken();
+          } else {
+            btn.disabled = false;
+            btn.textContent = '취소';
+            armed = false;
+            btn.classList.remove('confirm');
+          }
+        }).catch(function () {
+          btn.disabled = false;
+          armed = false;
+          btn.textContent = '취소';
+          btn.classList.remove('confirm');
+        });
+      });
+      foot.appendChild(btn);
+      card.appendChild(foot);
+      bkList.appendChild(card);
+    });
+  }
+
+  function loadBookings() {
+    return fetch('api/bookings').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (j && j.bookings) { bookings = j.bookings; renderBookings(); }
+    }).catch(function () {});
+  }
+
+  function start() {
+    renderCalendar();
+
+    // 예약 직후 화면이 새로 시작되면 알려 주기
+    try {
+      var saved = sessionStorage.getItem('justBooked');
+      if (saved) {
+        sessionStorage.removeItem('justBooked');
+        var jb = JSON.parse(saved);
+        var d = Number(jb.date.slice(8));
+        var wd = WD[new Date(jb.date + 'T00:00:00Z').getUTCDay()];
+        banner.textContent = '';
+        var strong = document.createElement('b');
+        strong.textContent = '예약 신청 완료 ';
+        banner.appendChild(strong);
+        banner.appendChild(document.createTextNode('· 1월 ' + d + '일 ' + wd + '요일 ' + jb.time + ' (' + jb.name + ')'));
+        banner.classList.remove('hide');
+      }
+    } catch (e) {}
+
+    fetch('api/me').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      role = (j && j.role) || 'guest';
+      if (role === 'owner') {
+        ownerSec.classList.remove('hide');
+        loadBookings();
+      } else {
+        ownerSec.classList.add('hide');
+      }
+    }).catch(function () { role = 'guest'; });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && role && role !== 'guest') {
+      refreshTaken();
+      if (role === 'owner') loadBookings();
+    }
+  });
+
+  start();
+})();
+</script>
+</body>
+</html>
