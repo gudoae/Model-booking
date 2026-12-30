@@ -553,7 +553,7 @@
       var dowCls = dow === 0 ? ' sun' : dow === 6 ? ' sat' : '';
       var label, cls, aria;
       if (!info.slots.length) { label = ''; cls = 'shut'; aria = '예약 불가'; }
-      else if (!info.free.length) { label = '예약 마감'; cls = 'full'; aria = '예약 마감'; }
+      else if (!info.free.length) { label = ''; cls = 'shut'; aria = '예약 마감'; }
       else { label = ''; cls = 'open'; aria = '예약 가능'; }
 
       var el;
