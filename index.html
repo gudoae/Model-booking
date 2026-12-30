@@ -340,7 +340,8 @@
 
   var SERVICES = ['커트', '컬러', '펌', '클리닉', '기타'];
   var IG_DM = 'https://ig.me/m/h.place_doae';
-  var NTFY_URL = 'https://ntfy.sh/doae-booking-8cggc8mo';
+  var BARK_KEY = 'mESormekf5KBm2LjGkfsc4';
+  var BARK_PUSH = 'https://api.day.app/push';
 
   function fmtDateKo(date, time) {
     var d = Number(date.slice(8));
@@ -552,9 +553,17 @@
     var btn = sheetBody.querySelector('#submitBtn');
     busy = true;
     if (btn) { btn.disabled = true; btn.textContent = '신청 중…'; }
-    fetch(NTFY_URL, { method: 'POST', body: msg }).then(function (r) {
-      busy = false;
+    var body = msg.replace('[모델 예약 신청]\n', '');
+    fetch(BARK_PUSH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_key: BARK_KEY, title: '새 모델 예약 신청', body: body, group: '모델예약' })
+    }).then(function (r) {
       if (!r.ok) throw new Error('push failed');
+      return r.json();
+    }).then(function (j) {
+      if (!j || j.code !== 200) throw new Error('push failed');
+      busy = false;
       state.lastMsg = msg;
       selectedDate = null;
       renderCalendar();
