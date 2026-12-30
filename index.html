@@ -342,6 +342,8 @@
   var IG_DM = 'https://ig.me/m/h.place_doae';
   var BARK_KEY = 'mESormekf5KBm2LjGkfsc4';
   var BARK_PUSH = 'https://api.day.app/push';
+  var FORM_ACTION = 'https://docs.google.com/forms/d/e/1FAIpQLSeSogAD-7KRburmJvldyBfDdqsdvZDJ1n7-kHNt2l_swcFtKA/formResponse';
+  var FORM_ENTRY = { date: 'entry.1242286926', time: 'entry.1141371257', svc: 'entry.415254726', name: 'entry.530920568', phone: 'entry.1399343004', note: 'entry.1816824281' };
 
   function fmtDateKo(date, time) {
     var d = Number(date.slice(8));
@@ -549,6 +551,39 @@
     if (payload.work) { svc.textContent = '시술: ' + payload.work; } else { svc.classList.add('hide'); }
   }
 
+  function postForm(payload) {
+    try {
+      var body = new URLSearchParams();
+      body.set(FORM_ENTRY.date, payload.date);
+      body.set(FORM_ENTRY.time, payload.time);
+      body.set(FORM_ENTRY.svc, payload.work || '');
+      body.set(FORM_ENTRY.name, payload.name || '');
+      body.set(FORM_ENTRY.phone, payload.phone || '');
+      body.set(FORM_ENTRY.note, payload.note || '');
+      fetch(FORM_ACTION, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function mergeTaken(list) {
+    if (!list) return;
+    Object.keys(list).forEach(function (d) {
+      taken[d] = taken[d] || [];
+      list[d].forEach(function (t) { if (taken[d].indexOf(t) === -1) taken[d].push(t); });
+    });
+    renderCalendar();
+  }
+
+  function loadTaken() {
+    return fetch('taken.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (j && j.taken) mergeTaken(j.taken);
+    }).catch(function () {});
+  }
+
   function sendPush(msg, payload) {
     var btn = sheetBody.querySelector('#submitBtn');
     busy = true;
@@ -564,6 +599,7 @@
     }).then(function (j) {
       if (!j || j.code !== 200) throw new Error('push failed');
       busy = false;
+      postForm(payload);
       state.lastMsg = msg;
       selectedDate = null;
       renderCalendar();
@@ -773,6 +809,7 @@
 
   function start() {
     renderCalendar();
+    loadTaken();
 
     // 예약 직후 화면이 새로 시작되면 알려 주기
     try {
@@ -803,9 +840,12 @@
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && role && role !== 'guest') {
-      refreshTaken();
-      if (role === 'owner') loadBookings();
+    if (document.visibilityState === 'visible') {
+      loadTaken();
+      if (role && role !== 'guest') {
+        refreshTaken();
+        if (role === 'owner') loadBookings();
+      }
     }
   });
 
