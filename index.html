@@ -129,7 +129,7 @@
   .day.full.sun { color: var(--sun); opacity: .48; }
   .day.full.sat { color: var(--sat); opacity: .48; }
   .day.full .num { text-decoration: line-through; text-decoration-thickness: 1.5px; }
-  .day.full .tag { color: var(--quiet); font-size: 9.5px; }
+  .day.full .tag { color: var(--quiet); font-size: 9px; white-space: nowrap; }
   .day.sel,
   .day.sel.sun,
   .day.sel.sat {
@@ -553,7 +553,7 @@
       var dowCls = dow === 0 ? ' sun' : dow === 6 ? ' sat' : '';
       var label, cls, aria;
       if (!info.slots.length) { label = ''; cls = 'shut'; aria = '예약 불가'; }
-      else if (!info.free.length) { label = '마감'; cls = 'full'; aria = '마감'; }
+      else if (!info.free.length) { label = '예약 마감'; cls = 'full'; aria = '예약 마감'; }
       else { label = ''; cls = 'open'; aria = '예약 가능'; }
 
       var el;
