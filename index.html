@@ -72,8 +72,9 @@
   .day.sel { background: var(--key); color: var(--on-key); }
   .day.sel .tag { color: var(--on-key); opacity: .78; }
 
-  #owner { margin-top: 32px; }
-  #owner h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: -.01em; }
+  #owner, #mine { margin-top: 28px; }
+  #owner h2, #mine h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: -.01em; }
+  .notice { margin: 6px 2px 0; font-size: 13px; color: var(--quiet); }
   #owner h2 span { font-size: 13px; font-weight: 400; color: var(--quiet); margin-left: 4px; }
   .bk-list { display: flex; flex-direction: column; gap: 8px; }
   .bk {
@@ -185,8 +186,14 @@
     </div>
     <div class="grid" id="grid"></div>
   </section>
+  
+  <section id="mine" class="hide">
+    <h2>내 예약</h2>
+    <div class="bk-list" id="mineList"></div>
+  </section>
 
   <p class="contact">문의 <a href="https://www.instagram.com/h.place_doae/">인스타그램 @h.place_doae</a></p>
+  <p class="notice">예약 당일 취소 불가</p>
 
   <section id="owner" class="hide">
     <h2>신청 내역 <span id="ownerCount"></span></h2>
@@ -238,6 +245,8 @@
   var sheet = document.getElementById('sheet');
   var sheetBody = document.getElementById('sheetBody');
   var ownerSec = document.getElementById('owner');
+  var mineSec = document.getElementById('mine');
+  var mineList = document.getElementById('mineList');
   var ownerCount = document.getElementById('ownerCount');
   var bkList = document.getElementById('bkList');
   var banner = document.getElementById('banner');
@@ -253,9 +262,163 @@
 
   function dayInfo(date) {
     var slots = SLOTS[date] || [];
-    var tk = taken[date] || [];
+    var tk = (taken[date] || []).filter(function (t) { return !isReleased(date, t); });
     var free = slots.filter(function (t) { return tk.indexOf(t) === -1; });
     return { slots: slots, free: free, tk: tk };
+  }
+
+  /* ---------- 내 예약 / 직접 취소 ---------- */
+
+  var MY_KEY = 'myBookings';
+  var RELEASE_KEY = 'releasedSlots';
+  var CANCEL_ACTION = 'https://docs.google.com/forms/d/e/1FAIpQLSeR4TgqsWrtdXOVQxfNNrG9GVxy1d8b3aepMSE-QXDNe7qmOw/formResponse';
+  var CANCEL_ENTRY = { date: 'entry.1365828563', time: 'entry.1149486927', name: 'entry.1355574819', phone: 'entry.568160673' };
+  var SERVICE_MIN = { '커트': 60, '컬러': 180, '염색': 180, '펌': 240, '매직': 240, '클리닉': 60, '기타': 60 };
+
+  function loadMine() {
+    try { return JSON.parse(localStorage.getItem(MY_KEY) || '[]') || []; } catch (e) { return []; }
+  }
+  function saveMine(list) {
+    try { localStorage.setItem(MY_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function addMine(p) {
+    var list = loadMine().filter(function (b) { return !(b.date === p.date && b.time === p.time); });
+    list.push({ date: p.date, time: p.time, name: p.name, phone: p.phone, work: p.work, note: p.note });
+    saveMine(list);
+  }
+  function minutesOf(t) { return parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10); }
+  function durationOf(work) {
+    var total = 0;
+    String(work || '').replace(/[\/+]/g, ',').split(',').forEach(function (tok) {
+      tok = tok.trim();
+      if (tok) total += (SERVICE_MIN[tok] || 60);
+    });
+    return total || 60;
+  }
+  function blockedSlots(date, time, work) {
+    var start = minutesOf(time);
+    var end = start + durationOf(work);
+    return (SLOTS[date] || []).filter(function (t) { var m = minutesOf(t); return m >= start && m < end; });
+  }
+  function markReleased(date, slots) {
+    var r;
+    try { r = JSON.parse(sessionStorage.getItem(RELEASE_KEY) || '{}') || {}; } catch (e) { r = {}; }
+    slots.forEach(function (t) { r[date + '|' + t] = Date.now(); });
+    try { sessionStorage.setItem(RELEASE_KEY, JSON.stringify(r)); } catch (e) {}
+  }
+  function isReleased(date, t) {
+    var r;
+    try { r = JSON.parse(sessionStorage.getItem(RELEASE_KEY) || '{}') || {}; } catch (e) { return false; }
+    var v = r[date + '|' + t];
+    return !!(v && Date.now() - v < 15 * 60 * 1000);
+  }
+  function kstToday() {
+    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+  function showBanner(text, strongText) {
+    banner.textContent = '';
+    if (strongText) {
+      var strong = document.createElement('b');
+      strong.textContent = strongText;
+      banner.appendChild(strong);
+      banner.appendChild(document.createTextNode(text));
+    } else {
+      banner.textContent = text;
+    }
+    banner.classList.remove('hide');
+  }
+  function renderMine() {
+    if (!mineSec) return;
+    var list = loadMine();
+    if (!list.length) { mineSec.classList.add('hide'); mineList.textContent = ''; return; }
+    mineSec.classList.remove('hide');
+    mineList.textContent = '';
+    list.forEach(function (b) {
+      var card = document.createElement('div');
+      card.className = 'bk';
+      var when = document.createElement('div');
+      when.className = 'bk-when';
+      when.textContent = fmtDateKo(b.date, b.time);
+      card.appendChild(when);
+      if (b.work) {
+        var w = document.createElement('div');
+        w.className = 'bk-extra';
+        w.textContent = '시술: ' + b.work;
+        card.appendChild(w);
+      }
+      var foot = document.createElement('div');
+      foot.className = 'bk-foot';
+      var t = document.createElement('span');
+      t.className = 'bk-time';
+      t.textContent = b.name || '';
+      foot.appendChild(t);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cancel';
+      btn.textContent = '취소';
+      var armed = false;
+      btn.addEventListener('click', function () {
+        if (b.date === kstToday()) {
+          showBanner('예약 당일에는 취소할 수 없습니다.');
+          return;
+        }
+        if (!armed) {
+          armed = true;
+          btn.classList.add('confirm');
+          btn.textContent = '한 번 더 누르면 취소됩니다';
+          return;
+        }
+        cancelMine(b, btn);
+      });
+      foot.appendChild(btn);
+      card.appendChild(foot);
+      mineList.appendChild(card);
+    });
+  }
+  function postCancelForm(b) {
+    try {
+      var body = new URLSearchParams();
+      body.set(CANCEL_ENTRY.date, b.date);
+      body.set(CANCEL_ENTRY.time, b.time);
+      body.set(CANCEL_ENTRY.name, b.name || '');
+      body.set(CANCEL_ENTRY.phone, b.phone || '');
+      fetch(CANCEL_ACTION, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function cancelPushBody(b) {
+    var lines = [fmtDateKo(b.date, b.time)];
+    if (b.work) lines.push('시술: ' + b.work);
+    if (b.name) lines.push('이름: ' + b.name);
+    if (b.phone) lines.push('연락처: ' + b.phone);
+    return lines.join('\n');
+  }
+  function cancelMine(b, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = '취소 중…'; }
+    fetch(BARK_PUSH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_key: BARK_KEY, title: '예약 취소', body: cancelPushBody(b), group: '모델예약' })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('push failed');
+      return r.json();
+    }).then(function (j) {
+      if (!j || j.code !== 200) throw new Error('push failed');
+      postCancelForm(b);
+      saveMine(loadMine().filter(function (x) { return !(x.date === b.date && x.time === b.time); }));
+      markReleased(b.date, blockedSlots(b.date, b.time, b.work));
+      showBanner('', '예약 취소 완료');
+      banner.appendChild(document.createTextNode(' · ' + fmtDateKo(b.date, b.time)));
+      renderCalendar();
+      renderMine();
+    }).catch(function () {
+      if (btn) { btn.disabled = false; btn.textContent = '취소'; }
+      showBanner('취소를 보내지 못했습니다. 잠시 후 다시 시도하거나 인스타그램으로 알려 주세요.');
+    });
   }
 
   function renderCalendar() {
@@ -588,9 +751,11 @@
       if (!j || j.code !== 200) throw new Error('push failed');
       busy = false;
       postForm(payload);
+      addMine(payload);
       state.lastMsg = msg;
       selectedDate = null;
       renderCalendar();
+      renderMine();
       renderDonePush(payload);
     }).catch(function () {
       busy = false;
@@ -797,6 +962,7 @@
 
   function start() {
     renderCalendar();
+    renderMine();
     loadTaken();
 
     // 예약 직후 화면이 새로 시작되면 알려 주기
