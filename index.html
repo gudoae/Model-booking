@@ -529,7 +529,7 @@
         '<p class="err" id="formErr" role="alert"></p>' +
         '<button class="primary" id="submitBtn" type="button" disabled>예약 신청</button>' +
         '<p class="fine" id="fineText"></p>' +
-        '<a class="linkbtn" id="dmBtn" href="' + IG_DM + '">대신 인스타그램으로 보내기</a>' +
+        '<a class="linkbtn" id="dmBtn" href="https://www.instagram.com/h.place_doae/" target="_blank" rel="noopener">인스타그램으로 문의하기</a>' +
       '</div>';
 
     sheetBody.querySelector('#sheetTitle').textContent = dateTitle(date);
@@ -566,7 +566,7 @@
       sheetBody.querySelector('#dmBtn').classList.add('hide');
       sheetBody.querySelector('#fineText').textContent = '연락처는 예약 확인용으로만 사용됩니다.';
     } else {
-      sheetBody.querySelector('#fineText').textContent = '신청하면 도애 님 휴대폰으로 바로 알림이 가요.';
+      sheetBody.querySelector('#fineText').classList.add('hide');
     }
     updatePreview();
   }
@@ -823,15 +823,7 @@
     if (chip) { chooseTime(chip.dataset.time); return; }
     var svc = e.target.closest('.chip.svc');
     if (svc) { toggleService(svc.dataset.svc); return; }
-    var dm = e.target.closest('#dmBtn');
-    if (dm) {
-      var err = guestError();
-      if (err) { e.preventDefault(); showErr(err); return; }
-      copyText(buildMessage()).then(function (ok) {
-        if (!ok) showErr('복사가 안 되면 보내질 내용을 길게 눌러 복사해 주세요.');
-      });
-      return;
-    }
+    if (e.target.closest('#dmBtn')) { return; }
     if (e.target.closest('#doneDm')) { copyText(state.lastMsg || buildMessage()); return; }
     if (e.target.closest('#submitBtn')) { submit(); }
   });
