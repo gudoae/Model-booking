@@ -72,12 +72,6 @@
   .day.sel { background: var(--key); color: var(--on-key); }
   .day.sel .tag { color: var(--on-key); opacity: .78; }
 
-  .legend {
-    display: flex; flex-wrap: wrap; gap: 4px 16px;
-    margin: 12px 2px 0; font-size: 12px; color: var(--quiet);
-  }
-  .legend b { color: var(--text); font-weight: 600; }
-
   #owner { margin-top: 32px; }
   #owner h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: -.01em; }
   #owner h2 span { font-size: 13px; font-weight: 400; color: var(--quiet); margin-left: 4px; }
@@ -192,12 +186,6 @@
     <div class="grid" id="grid"></div>
   </section>
 
-  <p class="legend">
-    <span><b>10–20시</b> 전체 시간</span>
-    <span><b>18시–</b> 18시 이후</span>
-    <span><b>20시</b> 20시만</span>
-  </p>
-
   <p class="contact">문의 <a href="https://www.instagram.com/h.place_doae/">인스타그램 @h.place_doae</a></p>
 
   <section id="owner" class="hide">
@@ -241,7 +229,7 @@
   Object.keys(TYPES).forEach(function (d) {
     var type = TYPES[d];
     var date = '2027-01-' + pad(d);
-    SLOTS[date] = type === 'x' ? [] : type === 'o' ? HOURS_OFF.slice() : type === 'a' ? HOURS_AKA.slice() : ['20:00'];
+    SLOTS[date] = type === 'x' ? [] : type === 'o' ? HOURS_OFF.slice() : type === 'a' ? HOURS_AKA.slice() : ['20:00', '20:30'];
   });
   var LABEL = { o: '10–20시', a: '18시–', n: '20시' };
 
