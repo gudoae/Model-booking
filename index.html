@@ -187,7 +187,13 @@
     color: var(--text); font-weight: 650; text-decoration: none;
     border-bottom: 1px solid var(--line-strong); padding-bottom: 1px;
   }
-  .notice { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--quiet); }
+  .notice {
+    margin: 22px 0 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--faint);
+    text-align: center;
+  }
 
   .scrim {
     position: fixed; inset: 0; background: rgba(0, 0, 0, .42); z-index: 10;
@@ -309,13 +315,14 @@
 
   <div class="meta-bar">
     <p class="contact">문의 <a href="https://www.instagram.com/h.place_doae/" target="_blank" rel="noopener">@h.place_doae</a></p>
-    <p class="notice">예약 당일 취소 불가</p>
   </div>
 
   <section id="owner" class="hide">
     <h2>신청 내역 <span id="ownerCount"></span></h2>
     <div class="bk-list" id="bkList"></div>
   </section>
+
+  <p class="notice">예약 당일 취소 불가</p>
 </main>
 
 <div class="scrim" id="scrim"></div>
