@@ -340,6 +340,7 @@
 
   var SERVICES = ['커트', '컬러', '펌', '클리닉', '기타'];
   var IG_DM = 'https://ig.me/m/h.place_doae';
+  var NTFY_URL = 'https://ntfy.sh/doae-booking-8cggc8mo';
 
   function fmtDateKo(date, time) {
     var d = Number(date.slice(8));
@@ -373,8 +374,8 @@
         '</div>' +
         '<p class="err" id="formErr" role="alert"></p>' +
         '<button class="primary" id="submitBtn" type="button" disabled>예약 신청</button>' +
-        '<a class="primary dm-btn" id="dmBtn" href="' + IG_DM + '">인스타그램으로 신청하기</a>' +
         '<p class="fine" id="fineText"></p>' +
+        '<a class="linkbtn" id="dmBtn" href="' + IG_DM + '">대신 인스타그램으로 보내기</a>' +
       '</div>';
 
     sheetBody.querySelector('#sheetTitle').textContent = dateTitle(date);
@@ -411,8 +412,7 @@
       sheetBody.querySelector('#dmBtn').classList.add('hide');
       sheetBody.querySelector('#fineText').textContent = '연락처는 예약 확인용으로만 사용됩니다.';
     } else {
-      sheetBody.querySelector('#submitBtn').classList.add('hide');
-      sheetBody.querySelector('#fineText').textContent = '인스타그램 대화창이 열려요. 복사된 내용을 붙여넣어 전송해 주세요.';
+      sheetBody.querySelector('#fineText').textContent = '신청하면 도애 님 휴대폰으로 바로 알림이 가요.';
     }
     updatePreview();
   }
@@ -531,8 +531,44 @@
     }
   }
 
+  function renderDonePush(payload) {
+    sheetBody.innerHTML =
+      '<div class="done">' +
+        '<p class="done-mark">예약 신청 완료</p>' +
+        '<p class="done-when" id="doneWhen"></p>' +
+        '<p class="done-who" id="doneWho"></p>' +
+        '<p class="done-svc" id="doneSvc"></p>' +
+        '<p class="done-note">신청 내용이 도애 님께 전달됩니다. 확인 연락을 기다려 주세요. 문의는 <a href="https://www.instagram.com/h.place_doae/">인스타그램 @h.place_doae</a>로 해 주세요.</p>' +
+        '<button class="linkbtn" id="doneBtn" type="button">닫기</button>' +
+      '</div>';
+    sheetBody.querySelector('#doneWhen').textContent = fmtDateKo(state.date, state.time);
+    var who = [payload.name, payload.phone].filter(function (x) { return x; }).join(' · ');
+    sheetBody.querySelector('#doneWho').textContent = who;
+    var svc = sheetBody.querySelector('#doneSvc');
+    if (payload.work) { svc.textContent = '시술: ' + payload.work; } else { svc.classList.add('hide'); }
+  }
+
+  function sendPush(msg, payload) {
+    var btn = sheetBody.querySelector('#submitBtn');
+    busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = '신청 중…'; }
+    fetch(NTFY_URL, { method: 'POST', body: msg }).then(function (r) {
+      busy = false;
+      if (!r.ok) throw new Error('push failed');
+      state.lastMsg = msg;
+      selectedDate = null;
+      renderCalendar();
+      renderDonePush(payload);
+    }).catch(function () {
+      busy = false;
+      if (btn) { btn.textContent = '예약 신청'; }
+      showErr('신청을 보내지 못했습니다. 인스타그램으로 보내 주세요.');
+      updateSubmit();
+    });
+  }
+
   function submit() {
-    if (busy || !canSave()) return;
+    if (busy) return;
     var v = formValues();
     if (!state.time) { showErr('시간을 선택해 주세요.'); return; }
     if (!state.services.length) { showErr('시술을 하나 이상 선택해 주세요.'); return; }
@@ -542,6 +578,7 @@
     showErr('');
 
     var payload = { date: state.date, time: state.time, name: v.name, phone: v.phone, work: state.services.join(', '), note: v.note };
+    if (!canSave()) { sendPush(buildMessage(), payload); return; }
     var btn = sheetBody.querySelector('#submitBtn');
     busy = true;
     btn.disabled = true;
